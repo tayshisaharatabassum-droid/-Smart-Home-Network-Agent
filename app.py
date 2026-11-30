@@ -20,43 +20,102 @@ def log(message):
     entry = {"time": datetime.now().strftime("%H:%M:%S"), "message": message}
     with lock:
         state["logs"].insert(0, entry)
-        state["logs"] = state["logs"][:40]
+        state["logs"] = state["logs"][:200]
 
 
 def tcp_send_command(device, command):
-    """Send a device command through TCP to the local actuator service."""
-    payload = json.dumps({"device": device, "command": command}) + "\n"
+    """Send a TCP command and wait for actuator confirmation."""
+    payload = json.dumps({
+        "device": device,
+        "command": command
+    }) + "\n"
+
     try:
-        with socket.create_connection((HOST, TCP_PORT), timeout=2) as conn:
+        with socket.create_connection((HOST, TCP_PORT), timeout=3) as conn:
             conn.sendall(payload.encode("utf-8"))
-        log(f"TCP command sent: {device} -> {command}")
-    except OSError as exc:
+
+            reader = conn.makefile("r", encoding="utf-8")
+            response = reader.readline()
+
+            if not response:
+                raise ConnectionError("Actuator did not acknowledge command")
+
+            acknowledgement = json.loads(response)
+
+            if not acknowledgement.get("ok"):
+                raise RuntimeError(
+                    acknowledgement.get("message", "Command rejected")
+                )
+
+            log(
+                f"TCP delivery confirmed: {device} -> {command}"
+            )
+
+    except (OSError, ValueError, RuntimeError) as exc:
         log(f"TCP command failed: {exc}")
 
 
 def actuator_tcp_server():
+    """Receive TCP commands and acknowledge successful execution."""
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server.bind((HOST, TCP_PORT))
     server.listen()
+
     log(f"TCP actuator server listening on {HOST}:{TCP_PORT}")
+
     while True:
-        conn, _addr = server.accept()
+        conn, address = server.accept()
+
         with conn:
-            data = conn.recv(1024).decode("utf-8", errors="replace").strip()
-            if not data:
-                continue
             try:
+                reader = conn.makefile("r", encoding="utf-8")
+                data = reader.readline()
+
+                if not data:
+                    continue
+
                 message = json.loads(data)
-                device, command = message.get("device"), message.get("command")
-                if device in ("fan", "dehumidifier") and command in ("ON", "OFF"):
+                device = message.get("device")
+                command = message.get("command")
+
+                if (
+                    device in ("fan", "dehumidifier")
+                    and command in ("ON", "OFF")
+                ):
                     with lock:
                         state[device] = command
-                    log(f"Actuator received TCP command: {device} is now {command}")
+
+                    log(
+                        f"Actuator received TCP command: "
+                        f"{device} is now {command}"
+                    )
+
+                    acknowledgement = {
+                        "ok": True,
+                        "device": device,
+                        "command": command
+                    }
+
                 else:
-                    log("Actuator rejected invalid TCP command")
-            except json.JSONDecodeError:
-                log("Actuator received malformed TCP data")
+                    acknowledgement = {
+                        "ok": False,
+                        "message": "Invalid device or command"
+                    }
+
+                conn.sendall(
+                    (json.dumps(acknowledgement) + "\n").encode("utf-8")
+                )
+
+            except (ValueError, OSError) as exc:
+                log(f"TCP actuator error: {exc}")
+
+                try:
+                    conn.sendall(
+                        b'{"ok":false,"message":"Invalid TCP request"}\n'
+                    )
+                except OSError:
+                    pass
 
 
 def udp_sensor_receiver():
