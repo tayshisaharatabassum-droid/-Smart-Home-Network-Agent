@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Home Network Agent</title><link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header><div><div class="eyebrow">NETWORKING + AUTONOMOUS SYSTEMS</div><h1>Smart Home Network Agent</h1><p>UDP sensor telemetry · TCP device control · autonomous decisions</p></div><div class="live"><span class="dot"></span> LIVE DEMO</div></header>
+<main>
+<section class="metrics">
+<div class="card metric"><div class="label">TEMPERATURE</div><div class="value"><span id="temp">--</span><small>°C</small></div><div class="hint">Sensor data over UDP</div></div>
+<div class="card metric"><div class="label">HUMIDITY</div><div class="value"><span id="humidity">--</span><small>%</small></div><div class="hint">Sensor data over UDP</div></div>
+<div class="card metric"><div class="label">FAN</div><div class="value status" id="fan">--</div><div class="hint">Commands delivered over TCP</div></div>
+<div class="card metric"><div class="label">DEHUMIDIFIER</div><div class="value status" id="dehumidifier">--</div><div class="hint">Commands delivered over TCP</div></div>
+</section>
+<section class="card control"><div><h2>Autonomous Agent</h2><p id="agentText">Agent status loading…</p></div><button id="toggle" onclick="toggleAgent()">Pause Agent</button></section>
+<section class="card"><div class="section-head"><h2>Recent Sensor Readings</h2><span class="pill">UDP · 3 sec updates</span></div><div class="chart" id="chart"></div><div class="legend"><span><i class="temp-dot"></i>Temperature</span><span><i class="hum-dot"></i>Humidity</span></div><p class="small" id="sensorSource"></p></section>
+<section class="card"><div class="section-head"><h2>Activity Log</h2><span class="pill">TCP / UDP / AGENT</span></div><div class="logs" id="logs"></div></section>
+<section class="card explanation"><h2>How the system works</h2><div class="steps"><div><b>01 · UDP</b><p>Simulated sensors send temperature and humidity packets.</p></div><div><b>02 · AGENT</b><p>The agent observes readings and decides when devices should change state.</p></div><div><b>03 · TCP</b><p>The agent sends reliable TCP commands to the actuator service.</p></div><div><b>04 · FEEDBACK</b><p>Actuators update the dashboard and the agent continues monitoring.</p></div></div></section>
+<footer>Class project prototype · Local network simulation · No physical devices connected</footer>
+</main><script src="/static/app.js"></script></body></html>
